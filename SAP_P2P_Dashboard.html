@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SAP P2P Cycle – Data Analytics Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --sap-blue: #0070f3;
+      --sap-dark: #1a1a2e;
+      --sap-mid: #16213e;
+      --sap-card: #0f3460;
+      --sap-accent: #e94560;
+      --sap-green: #00c896;
+      --sap-yellow: #f5a623;
+      --sap-purple: #a855f7;
+      --text-light: #e8eaf6;
+      --text-muted: #9ea7c7;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: var(--sap-dark);
+      color: var(--text-light);
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg, var(--sap-mid) 0%, var(--sap-card) 100%);
+      padding: 18px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid var(--sap-blue);
+      box-shadow: 0 4px 20px rgba(0,112,243,0.3);
+    }
+    .logo-area { display: flex; align-items: center; gap: 14px; }
+    .sap-badge {
+      background: var(--sap-blue);
+      color: #fff; font-weight: 900; font-size: 18px;
+      padding: 6px 14px; border-radius: 8px; letter-spacing: 2px;
+    }
+    .header-title { font-size: 20px; font-weight: 700; color: #fff; }
+    .header-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .live-badge {
+      background: var(--sap-green); color: #000; padding: 4px 12px;
+      border-radius: 20px; font-size: 12px; font-weight: 700;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+    /* ── NAV TABS ── */
+    nav {
+      background: var(--sap-mid);
+      display: flex; gap: 0;
+      border-bottom: 1px solid #2a3a5e;
+      padding: 0 32px;
+      overflow-x: auto;
+    }
+    nav button {
+      background: none; border: none; color: var(--text-muted);
+      padding: 14px 22px; cursor: pointer; font-size: 13px; font-weight: 600;
+      border-bottom: 3px solid transparent; transition: all .2s;
+      white-space: nowrap;
+    }
+    nav button.active, nav button:hover {
+      color: var(--sap-blue); border-bottom-color: var(--sap-blue);
+    }
+
+    /* ── MAIN ── */
+    main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── KPI ROW ── */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 18px; margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: linear-gradient(135deg, var(--sap-mid), var(--sap-card));
+      border: 1px solid #2a3a5e; border-radius: 14px;
+      padding: 22px 20px; position: relative; overflow: hidden;
+      transition: transform .2s;
+    }
+    .kpi-card:hover { transform: translateY(-3px); }
+    .kpi-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .kpi-card.blue::before { background: var(--sap-blue); }
+    .kpi-card.green::before { background: var(--sap-green); }
+    .kpi-card.yellow::before { background: var(--sap-yellow); }
+    .kpi-card.red::before { background: var(--sap-accent); }
+    .kpi-card.purple::before { background: var(--sap-purple); }
+    .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .kpi-val { font-size: 30px; font-weight: 800; margin: 8px 0 4px; }
+    .kpi-val.blue { color: var(--sap-blue); }
+    .kpi-val.green { color: var(--sap-green); }
+    .kpi-val.yellow { color: var(--sap-yellow); }
+    .kpi-val.red { color: var(--sap-accent); }
+    .kpi-val.purple { color: var(--sap-purple); }
+    .kpi-change { font-size: 12px; color: var(--sap-green); }
+    .kpi-icon { position: absolute; right: 16px; top: 16px; font-size: 28px; opacity: .25; }
+
+    /* ── GRID LAYOUTS ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+    @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+    /* ── CARDS ── */
+    .card {
+      background: linear-gradient(135deg, var(--sap-mid), var(--sap-card));
+      border: 1px solid #2a3a5e; border-radius: 14px; padding: 22px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 18px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-title span { font-size: 16px; }
+
+    /* ── P2P PIPELINE ── */
+    .pipeline {
+      display: flex; gap: 0; margin: 18px 0;
+      overflow-x: auto; padding-bottom: 10px;
+    }
+    .pipeline-step {
+      flex: 1; min-width: 150px;
+      background: var(--sap-card); border: 1px solid #2a3a5e;
+      padding: 18px 16px; text-align: center; cursor: pointer;
+      position: relative; transition: all .2s;
+    }
+    .pipeline-step:first-child { border-radius: 12px 0 0 12px; }
+    .pipeline-step:last-child { border-radius: 0 12px 12px 0; }
+    .pipeline-step:not(:last-child)::after {
+      content: '▶'; position: absolute; right: -12px; top: 50%;
+      transform: translateY(-50%); color: var(--sap-blue); font-size: 16px;
+      z-index: 2;
+    }
+    .pipeline-step:hover, .pipeline-step.active {
+      background: var(--sap-blue); border-color: var(--sap-blue);
+    }
+    .step-icon { font-size: 28px; margin-bottom: 8px; }
+    .step-name { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .step-tcode { font-size: 10px; color: var(--text-muted); font-family: monospace; }
+    .pipeline-step.active .step-tcode { color: #fff; }
+    .step-count {
+      background: var(--sap-accent); color: #fff;
+      font-size: 10px; font-weight: 800;
+      padding: 2px 7px; border-radius: 10px;
+      margin-top: 6px; display: inline-block;
+    }
+    .pipeline-step.done .step-count { background: var(--sap-green); color: #000; }
+
+    /* ── STEP DETAIL ── */
+    .step-detail {
+      background: var(--sap-card); border: 1px solid #2a3a5e;
+      border-radius: 14px; padding: 24px; margin-top: 16px;
+    }
+    .step-detail-header {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+    }
+    .step-detail-icon { font-size: 40px; }
+    .step-detail-title { font-size: 20px; font-weight: 800; }
+    .step-detail-sub { font-size: 13px; color: var(--text-muted); }
+    .tcode-badge {
+      background: #0a1628; border: 1px solid var(--sap-blue);
+      color: var(--sap-blue); font-family: monospace; font-size: 13px;
+      padding: 4px 12px; border-radius: 6px; font-weight: 700;
+    }
+
+    .fields-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+    .field-item {
+      background: var(--sap-dark); border: 1px solid #2a3a5e;
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .field-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+    .field-value { font-size: 14px; font-weight: 600; }
+
+    /* ── TABLE ── */
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    .data-table th {
+      background: var(--sap-dark); color: var(--text-muted);
+      font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+      padding: 10px 14px; text-align: left;
+    }
+    .data-table td { padding: 11px 14px; border-bottom: 1px solid #1e2d4a; font-size: 13px; }
+    .data-table tr:hover td { background: rgba(0,112,243,.07); }
+    .status-pill {
+      padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+    }
+    .pill-green { background: rgba(0,200,150,.15); color: var(--sap-green); }
+    .pill-yellow { background: rgba(245,166,35,.15); color: var(--sap-yellow); }
+    .pill-red { background: rgba(233,69,96,.15); color: var(--sap-accent); }
+    .pill-blue { background: rgba(0,112,243,.15); color: var(--sap-blue); }
+
+    /* ── THREE-WAY MATCH ── */
+    .match-viz {
+      display: flex; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px; flex-wrap: wrap;
+    }
+    .match-box {
+      background: var(--sap-dark); border: 2px solid;
+      border-radius: 12px; padding: 20px 24px; text-align: center;
+      min-width: 160px;
+    }
+    .match-box.po { border-color: var(--sap-blue); }
+    .match-box.gr { border-color: var(--sap-green); }
+    .match-box.inv { border-color: var(--sap-yellow); }
+    .match-box h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+    .match-box .match-val { font-size: 24px; font-weight: 800; }
+    .match-box.po .match-val { color: var(--sap-blue); }
+    .match-box.gr .match-val { color: var(--sap-green); }
+    .match-box.inv .match-val { color: var(--sap-yellow); }
+    .match-arrow { font-size: 28px; color: var(--sap-blue); }
+    .match-result {
+      background: linear-gradient(135deg,rgba(0,200,150,.15),rgba(0,200,150,.05));
+      border: 2px solid var(--sap-green); border-radius: 14px;
+      padding: 18px 28px; text-align: center; margin-top: 20px;
+      font-size: 16px; font-weight: 800; color: var(--sap-green);
+    }
+
+    /* ── SECTION TITLE ── */
+    .section-title {
+      font-size: 22px; font-weight: 800; margin-bottom: 22px;
+      color: #fff; display: flex; align-items: center; gap: 10px;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 1px; background: #2a3a5e;
+    }
+
+    /* ── PROCESS FLOW (Workflow view) ── */
+    .flow-item {
+      display: flex; gap: 18px; margin-bottom: 14px; align-items: flex-start;
+    }
+    .flow-num {
+      min-width: 36px; height: 36px; border-radius: 50%;
+      background: var(--sap-blue); display: flex; align-items: center;
+      justify-content: center; font-weight: 900; font-size: 14px; flex-shrink: 0;
+    }
+    .flow-body { background: var(--sap-card); border: 1px solid #2a3a5e; border-radius: 10px; padding: 14px 16px; flex: 1; }
+    .flow-body h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .flow-body p { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+    .flow-connector { width: 2px; background: #2a3a5e; height: 14px; margin-left: 17px; }
+
+    /* ── CHART CONTAINERS ── */
+    .chart-wrap { position: relative; height: 260px; }
+
+    /* ── AI SECTION ── */
+    .ai-card {
+      background: linear-gradient(135deg, #1a0a2e, #2d1b69);
+      border: 1px solid #7c3aed; border-radius: 14px; padding: 22px;
+    }
+    .ai-badge { background: #7c3aed; color: #fff; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; margin-bottom: 12px; }
+    .ai-insight { background: rgba(0,0,0,.3); border-radius: 10px; padding: 14px 16px; margin-top: 12px; font-size: 13px; line-height: 1.7; }
+    .ai-insight strong { color: var(--sap-purple); }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--sap-dark); }
+    ::-webkit-scrollbar-thumb { background: #2a3a5e; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-area">
+    <div class="sap-badge">SAP</div>
+    <div>
+      <div class="header-title">Procure-to-Pay (P2P) Analytics Dashboard</div>
+      <div class="header-sub">SAP MM · SAP FI · Data Analytics Capstone</div>
+    </div>
+  </div>
+  <div style="text-align:right">
+    <div class="live-badge">● LIVE</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" id="clock"></div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <button class="active" onclick="showTab('overview')">📊 Overview</button>
+  <button onclick="showTab('pipeline')">🔄 P2P Pipeline</button>
+  <button onclick="showTab('analytics')">📈 Analytics</button>
+  <button onclick="showTab('matching')">✅ 3-Way Matching</button>
+  <button onclick="showTab('vendors')">🏭 Vendors</button>
+  <button onclick="showTab('workflow')">⚙️ Workflow</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════ OVERVIEW ═══════════════ -->
+<div id="overview" class="tab-panel active">
+  <div class="kpi-row">
+    <div class="kpi-card blue">
+      <div class="kpi-icon">📋</div>
+      <div class="kpi-label">Purchase Requisitions</div>
+      <div class="kpi-val blue">1,284</div>
+      <div class="kpi-change">↑ 12% vs last month</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-icon">🛒</div>
+      <div class="kpi-label">Purchase Orders</div>
+      <div class="kpi-val green">1,142</div>
+      <div class="kpi-change">↑ 8% vs last month</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Goods Receipts</div>
+      <div class="kpi-val yellow">1,098</div>
+      <div class="kpi-change">↑ 5% vs last month</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-icon">🧾</div>
+      <div class="kpi-label">Invoices Verified</div>
+      <div class="kpi-val red">1,047</div>
+      <div class="kpi-change">↑ 3% vs last month</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-icon">💳</div>
+      <div class="kpi-label">Payments Processed</div>
+      <div class="kpi-val purple">₹4.2Cr</div>
+      <div class="kpi-change">↑ 15% vs last month</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>📉</span> Monthly P2P Volume Trend</div>
+      <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🥧</span> Spend by Category</div>
+      <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>⏱️</span> Avg. Cycle Time per Stage (Days)</div>
+      <div class="chart-wrap"><canvas id="cycleChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🎯</span> Process Efficiency Metrics</div>
+      <div style="margin-top:8px">
+        <div id="effMetrics"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PIPELINE ═══════════════ -->
+<div id="pipeline" class="tab-panel">
+  <div class="section-title">End-to-End P2P Pipeline</div>
+
+  <div class="pipeline" id="pipelineSteps">
+    <div class="pipeline-step done" onclick="selectStep(0)">
+      <div class="step-icon">📋</div>
+      <div class="step-name">Purchase Requisition</div>
+      <div class="step-tcode">ME51N / ME52N</div>
+      <div class="step-count">1,284 ✓</div>
+    </div>
+    <div class="pipeline-step done" onclick="selectStep(1)">
+      <div class="step-icon">🛒</div>
+      <div class="step-name">Purchase Order</div>
+      <div class="step-tcode">ME21N / ME22N</div>
+      <div class="step-count">1,142 ✓</div>
+    </div>
+    <div class="pipeline-step done" onclick="selectStep(2)">
+      <div class="step-icon">📦</div>
+      <div class="step-name">Goods Receipt</div>
+      <div class="step-tcode">MIGO (101)</div>
+      <div class="step-count">1,098 ✓</div>
+    </div>
+    <div class="pipeline-step done" onclick="selectStep(3)">
+      <div class="step-icon">🧾</div>
+      <div class="step-name">Invoice Verification</div>
+      <div class="step-tcode">MIRO / MIR7</div>
+      <div class="step-count">1,047 ✓</div>
+    </div>
+    <div class="pipeline-step active" onclick="selectStep(4)">
+      <div class="step-icon">💳</div>
+      <div class="step-name">Payment Processing</div>
+      <div class="step-tcode">F110 / FBZ2</div>
+      <div class="step-count">982 ●</div>
+    </div>
+  </div>
+
+  <div class="step-detail" id="stepDetail"></div>
+
+  <div style="margin-top:22px" class="card">
+    <div class="card-title"><span>📄</span> Recent P2P Transactions</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Doc No.</th><th>Type</th><th>Vendor</th><th>Material</th><th>Qty</th><th>Value (₹)</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="txTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════ ANALYTICS ═══════════════ -->
+<div id="analytics" class="tab-panel">
+  <div class="section-title">Advanced Analytics</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>📊</span> PO Value Distribution by Vendor</div>
+      <div class="chart-wrap"><canvas id="vendorBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📈</span> Invoice vs. GR Quantity Match Rate</div>
+      <div class="chart-wrap"><canvas id="matchRateChart"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title"><span>⚡</span> Payment Aging Buckets</div>
+      <div class="chart-wrap"><canvas id="agingChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🔁</span> P2P Conversion Funnel</div>
+      <div class="chart-wrap"><canvas id="funnelChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📅</span> Spend Forecast (Next 3M)</div>
+      <div class="chart-wrap"><canvas id="forecastChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ 3-WAY MATCHING ═══════════════ -->
+<div id="matching" class="tab-panel">
+  <div class="section-title">3-Way Matching Engine</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span>✅</span> Three-Way Match Verification</div>
+      <div class="match-viz">
+        <div class="match-box po">
+          <h4>Purchase Order</h4>
+          <div class="match-val">₹1,25,400</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px">ME21N · PO#4500001234</div>
+        </div>
+        <div class="match-arrow">⇄</div>
+        <div class="match-box gr">
+          <h4>Goods Receipt</h4>
+          <div class="match-val">100 EA</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px">MIGO · GR#5000003456</div>
+        </div>
+        <div class="match-arrow">⇄</div>
+        <div class="match-box inv">
+          <h4>Vendor Invoice</h4>
+          <div class="match-val">₹1,25,400</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:6px">MIRO · INV#2024-0789</div>
+        </div>
+      </div>
+      <div class="match-result">✅ Three-Way Match PASSED — Approved for Payment</div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📊</span> Match Results This Month</div>
+      <div class="chart-wrap"><canvas id="matchPieChart"></canvas></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:0">
+    <div class="card-title"><span>🔍</span> Match Discrepancy Log</div>
+    <table class="data-table">
+      <thead><tr><th>Invoice #</th><th>PO #</th><th>GR #</th><th>PO Amt</th><th>Inv Amt</th><th>Variance</th><th>Status</th></tr></thead>
+      <tbody id="discrepancyTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════ VENDORS ═══════════════ -->
+<div id="vendors" class="tab-panel">
+  <div class="section-title">Vendor Performance Dashboard</div>
+  <div class="kpi-row">
+    <div class="kpi-card blue"><div class="kpi-label">Active Vendors</div><div class="kpi-val blue">48</div></div>
+    <div class="kpi-card green"><div class="kpi-label">On-Time Delivery</div><div class="kpi-val green">91%</div></div>
+    <div class="kpi-card yellow"><div class="kpi-label">Avg Lead Time</div><div class="kpi-val yellow">7.4d</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Blocked Invoices</div><div class="kpi-val red">23</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>🏭</span> Vendor Scorecard</div>
+    <table class="data-table">
+      <thead><tr><th>Vendor Name</th><th>City</th><th>Total POs</th><th>On-Time %</th><th>Quality Score</th><th>Spend (₹ Lakhs)</th><th>Rating</th></tr></thead>
+      <tbody id="vendorTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════ WORKFLOW ═══════════════ -->
+<div id="workflow" class="tab-panel">
+  <div class="section-title">P2P Process Workflow</div>
+  <div class="grid-2">
+    <div>
+      <div class="card" style="margin-bottom:22px">
+        <div class="card-title"><span>⚙️</span> Step-by-Step Process</div>
+        <div id="flowSteps"></div>
+      </div>
+      <div class="ai-card">
+        <div class="ai-badge">🤖 AI-Powered Insights</div>
+        <div class="card-title" style="color:var(--sap-purple)"><span>✨</span> Future Improvements</div>
+        <div class="ai-insight">
+          <strong>1. AI-Automated PO Creation:</strong> Machine learning models trained on historical requisitions can auto-generate Purchase Orders, reducing manual effort by up to 70%.<br/><br/>
+          <strong>2. SAP Fiori Mobile Approvals:</strong> Implement SAP Fiori apps to enable managers to approve PRs and POs from smartphones in real-time.<br/><br/>
+          <strong>3. Predictive Analytics:</strong> Use SAP Analytics Cloud to forecast procurement spend and optimize vendor selection automatically.<br/><br/>
+          <strong>4. Blockchain for Invoice Verification:</strong> Immutable ledger for 3-way matching eliminates disputes between buyer and vendor systems.
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📋</span> Tech Stack</div>
+      <div id="techStack"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── CLOCK ──
+function updateClock(){
+  document.getElementById('clock').textContent = new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+}
+updateClock(); setInterval(updateClock,1000);
+
+// ── TABS ──
+function showTab(id){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  setTimeout(renderAllCharts,50);
+}
+
+// ── STEP DETAILS DATA ──
+const steps = [
+  {
+    icon:'📋', name:'Purchase Requisition', tcode:'ME51N / ME52N / ME53N',
+    desc:'An internal document raised by a department to request procurement of materials or services. It is the starting point of the P2P cycle.',
+    fields:[
+      {label:'Document Type',value:'NB (Standard PR)'},
+      {label:'Plant',value:'1000 – Main Plant'},
+      {label:'Purchase Group',value:'001 – Materials'},
+      {label:'Delivery Date',value:'30 Days from today'},
+      {label:'Material Code',value:'MAT-00142'},
+      {label:'Required Qty',value:'500 EA'},
+      {label:'Estimated Value',value:'₹62,500'},
+      {label:'Approval Status',value:'Pending → Approved'},
+    ]
+  },
+  {
+    icon:'🛒', name:'Purchase Order', tcode:'ME21N / ME22N / ME23N',
+    desc:'A formal commercial document issued by the buyer to the vendor. The PO contains agreed price, quantity, delivery schedule, and terms.',
+    fields:[
+      {label:'PO Type',value:'NB (Standard PO)'},
+      {label:'Vendor Code',value:'V-10234 – Tata Steel Ltd'},
+      {label:'Payment Terms',value:'Net 30 Days'},
+      {label:'Incoterms',value:'CIF – Mumbai Port'},
+      {label:'PO Quantity',value:'500 EA'},
+      {label:'Unit Price',value:'₹125 / EA'},
+      {label:'PO Value',value:'₹62,500'},
+      {label:'GR-Based IV',value:'Enabled (3-way match)'},
+    ]
+  },
+  {
+    icon:'📦', name:'Goods Receipt', tcode:'MIGO (Mvmt Type 101)',
+    desc:'Recording the physical receipt of goods in the SAP system. This updates inventory, triggers the GR document, and enables invoice verification.',
+    fields:[
+      {label:'Movement Type',value:'101 – Goods Receipt for PO'},
+      {label:'Storage Location',value:'SL01 – Main Warehouse'},
+      {label:'Received Qty',value:'500 EA'},
+      {label:'Batch Number',value:'BATCH-2024-0045'},
+      {label:'Posting Date',value:'Auto (Today)'},
+      {label:'GR Document #',value:'5000003456'},
+      {label:'Material Doc',value:'4900001234'},
+      {label:'Valuation',value:'Moving Average Price'},
+    ]
+  },
+  {
+    icon:'🧾', name:'Invoice Verification', tcode:'MIRO / MIR7 / MIR4',
+    desc:'Matching and verifying the vendor invoice against the Purchase Order and Goods Receipt. Enables 3-way match validation before payment release.',
+    fields:[
+      {label:'Invoice Date',value:'Vendor Invoice Date'},
+      {label:'Invoice Amount',value:'₹62,500 + GST 18%'},
+      {label:'Reference PO',value:'PO# 4500001234'},
+      {label:'Reference GR',value:'GR# 5000003456'},
+      {label:'Tax Code',value:'G1 – GST 18%'},
+      {label:'Baseline Date',value:'Payment start date'},
+      {label:'Tolerance Check',value:'Passed (± 2%)'},
+      {label:'Posting Status',value:'Posted to FI'},
+    ]
+  },
+  {
+    icon:'💳', name:'Payment Processing', tcode:'F110 / FBZ2 / F-53',
+    desc:'Automatic payment program that clears vendor open items. Generates payment advice, bank transfer files, and posts clearing entries in SAP FI.',
+    fields:[
+      {label:'Payment Method',value:'T – Bank Transfer (NEFT)'},
+      {label:'Payment Run ID',value:'2024-A-001'},
+      {label:'Bank Account',value:'HDFC – XXXX1234'},
+      {label:'Net Amount',value:'₹62,500'},
+      {label:'Tax Deducted (TDS)',value:'₹625 (1%)'},
+      {label:'Amount Paid',value:'₹61,875'},
+      {label:'Clearing Doc #',value:'1500000789'},
+      {label:'Value Date',value:'Same Day / Next Day'},
+    ]
+  }
+];
+
+function selectStep(i){
+  document.querySelectorAll('.pipeline-step').forEach((el,j)=>{
+    el.classList.toggle('active', j===i);
+  });
+  const s = steps[i];
+  document.getElementById('stepDetail').innerHTML = `
+    <div class="step-detail-header">
+      <div class="step-detail-icon">${s.icon}</div>
+      <div>
+        <div class="step-detail-title">${s.name}</div>
+        <div class="step-detail-sub">${s.desc}</div>
+      </div>
+      <div class="tcode-badge">${s.tcode}</div>
+    </div>
+    <div class="fields-grid">
+      ${s.fields.map(f=>`<div class="field-item"><div class="field-label">${f.label}</div><div class="field-value">${f.value}</div></div>`).join('')}
+    </div>`;
+}
+selectStep(4);
+
+// ── TRANSACTIONS TABLE ──
+const txData = [
+  ['4500001234','Purchase Order','Tata Steel Ltd','HR Coil 3mm','500 EA','₹62,500','pill-green','Completed'],
+  ['5000003456','Goods Receipt','Tata Steel Ltd','HR Coil 3mm','500 EA','₹62,500','pill-green','Posted'],
+  ['1900002345','Invoice','Larsen & Toubro','Valve Assembly','200 PC','₹1,84,000','pill-yellow','Under Verification'],
+  ['4500001237','Purchase Order','Infosys BPO','IT Services','1 LOT','₹5,00,000','pill-blue','Open'],
+  ['1500000789','Payment','Tata Steel Ltd','HR Coil 3mm','500 EA','₹61,875','pill-green','Cleared'],
+  ['4500001239','Purchase Order','Reliance Industries','Polymer Pellets','1000 KG','₹2,10,000','pill-yellow','Pending GR'],
+];
+document.getElementById('txTable').innerHTML = txData.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><span class="status-pill ${r[6]}">${r[7]}</span></td></tr>`).join('');
+
+// ── DISCREPANCY TABLE ──
+const disc = [
+  ['INV-2024-0789','PO#4500001234','GR#5000003456','₹62,500','₹62,500','₹0','pill-green','Matched'],
+  ['INV-2024-0791','PO#4500001237','GR#5000003460','₹5,00,000','₹5,12,000','₹12,000','pill-red','Blocked'],
+  ['INV-2024-0793','PO#4500001239','—','₹2,10,000','₹2,10,000','₹0','pill-yellow','Pending GR'],
+  ['INV-2024-0795','PO#4500001241','GR#5000003462','₹84,000','₹83,800','₹-200','pill-green','Matched'],
+];
+document.getElementById('discrepancyTable').innerHTML = disc.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><span class="status-pill ${r[6]}">${r[7]}</span></td></tr>`).join('');
+
+// ── VENDOR TABLE ──
+const vendors = [
+  ['Tata Steel Ltd','Mumbai','145','98%','4.8','45.2','⭐⭐⭐⭐⭐'],
+  ['Larsen & Toubro','Chennai','98','93%','4.5','82.7','⭐⭐⭐⭐⭐'],
+  ['Infosys BPO','Bengaluru','67','100%','4.9','120.0','⭐⭐⭐⭐⭐'],
+  ['Reliance Industries','Ahmedabad','112','88%','4.1','65.4','⭐⭐⭐⭐'],
+  ['Mahindra Logistics','Pune','54','91%','4.3','38.9','⭐⭐⭐⭐'],
+  ['Wipro Ltd','Hyderabad','43','96%','4.6','95.1','⭐⭐⭐⭐⭐'],
+];
+document.getElementById('vendorTable').innerHTML = vendors.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+// ── EFFICIENCY METRICS ──
+const effData = [
+  {label:'PR to PO Conversion Rate',val:89,color:'var(--sap-blue)'},
+  {label:'PO to GR Match Rate',val:96,color:'var(--sap-green)'},
+  {label:'3-Way Match Success',val:94,color:'var(--sap-yellow)'},
+  {label:'On-Time Payment Rate',val:88,color:'var(--sap-purple)'},
+];
+document.getElementById('effMetrics').innerHTML = effData.map(e=>`
+  <div style="margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+      <span style="font-size:13px">${e.label}</span>
+      <span style="font-weight:800;color:${e.color}">${e.val}%</span>
+    </div>
+    <div style="background:#1a2740;border-radius:6px;height:8px">
+      <div style="background:${e.color};width:${e.val}%;height:100%;border-radius:6px;transition:width .8s"></div>
+    </div>
+  </div>`).join('');
+
+// ── WORKFLOW STEPS ──
+const flowStepsData = [
+  {n:1,title:'Identify Need & Raise PR',desc:'Department identifies material/service need. User raises Purchase Requisition (ME51N) with material, quantity, required date, and approver.'},
+  {n:2,title:'PR Approval Workflow',desc:'Supervisor reviews and approves PR in SAP. System checks budget availability. Approved PR is released for sourcing (ME54N).'},
+  {n:3,title:'Source Determination & RFQ',desc:'Purchase team evaluates vendors. Optionally creates RFQ (ME41N). Compares quotations, selects best vendor.'},
+  {n:4,title:'Create Purchase Order',desc:'Convert approved PR to PO (ME21N). Agree on price, delivery date, payment terms. Send PO to vendor.'},
+  {n:5,title:'Vendor Supplies Goods',desc:'Vendor dispatches goods per PO schedule. Buyer tracks shipment status. Prepares receiving team.'},
+  {n:6,title:'Goods Receipt (MIGO)',desc:'Physical receipt is recorded in SAP via MIGO using Movement Type 101. Inventory updated in real-time. GR document is generated.'},
+  {n:7,title:'Invoice Receipt & Verification (MIRO)',desc:'Vendor sends invoice. AP team enters invoice in MIRO. System automatically performs 3-way match: PO vs GR vs Invoice.'},
+  {n:8,title:'Payment Processing (F110)',desc:'Cleared invoices are picked by Auto Payment Program (F110). Bank files generated. Vendor bank account credited. Clearing posted in FI.'},
+];
+document.getElementById('flowSteps').innerHTML = flowStepsData.map((s,i)=>`
+  ${i>0?'<div class="flow-connector"></div>':''}
+  <div class="flow-item">
+    <div class="flow-num">${s.n}</div>
+    <div class="flow-body"><h4>${s.title}</h4><p>${s.desc}</p></div>
+  </div>`).join('');
+
+// ── TECH STACK ──
+const techItems = [
+  {icon:'🟦',name:'SAP ERP (ECC 6.0 / S/4HANA)',desc:'Core enterprise resource planning platform'},
+  {icon:'📦',name:'SAP MM – Material Management',desc:'Purchase Requisitions, POs, Goods Receipts'},
+  {icon:'💰',name:'SAP FI – Financial Accounting',desc:'Invoice verification & payment processing'},
+  {icon:'📊',name:'SAP Analytics Cloud (SAC)',desc:'Advanced reporting & predictive analytics'},
+  {icon:'📱',name:'SAP Fiori',desc:'Mobile-first UI for approvals & monitoring'},
+  {icon:'🔵',name:'HTML5 / JavaScript / Chart.js',desc:'This interactive analytics dashboard'},
+  {icon:'🐍',name:'Python (reportlab)',desc:'PDF project documentation generation'},
+];
+document.getElementById('techStack').innerHTML = techItems.map(t=>`
+  <div style="display:flex;gap:14px;align-items:center;padding:14px;border:1px solid #2a3a5e;border-radius:10px;margin-bottom:10px;background:var(--sap-dark)">
+    <div style="font-size:28px">${t.icon}</div>
+    <div><div style="font-weight:700;font-size:14px">${t.name}</div><div style="font-size:12px;color:var(--text-muted)">${t.desc}</div></div>
+  </div>`).join('');
+
+// ── CHARTS ──
+let chartsInited = false;
+function renderAllCharts(){
+  if(chartsInited) return;
+  chartsInited = true;
+
+  const def = { color:'rgba(255,255,255,0.1)', fontColor:'#9ea7c7' };
+
+  // 1. Trend Chart
+  new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{
+      labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug'],
+      datasets:[
+        {label:'PR',data:[980,1020,1100,1080,1150,1200,1250,1284],borderColor:'#0070f3',tension:.4,fill:false},
+        {label:'PO',data:[870,910,980,960,1020,1070,1110,1142],borderColor:'#00c896',tension:.4,fill:false},
+        {label:'GR',data:[840,890,950,940,990,1030,1070,1098],borderColor:'#f5a623',tension:.4,fill:false},
+        {label:'Payment',data:[820,860,920,910,960,1000,1040,1047],borderColor:'#e94560',tension:.4,fill:false},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#9ea7c7'}}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}}}}
+  });
+
+  // 2. Category Pie
+  new Chart(document.getElementById('categoryChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Raw Materials','IT Services','Logistics','MRO','Utilities','Other'],
+      datasets:[{data:[35,20,15,12,10,8],backgroundColor:['#0070f3','#00c896','#f5a623','#e94560','#a855f7','#6b7280']}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#9ea7c7'}}}}
+  });
+
+  // 3. Cycle Time
+  new Chart(document.getElementById('cycleChart'),{
+    type:'bar',
+    data:{
+      labels:['PR Creation','PR Approval','PO Creation','GR Posting','Invoice Verify','Payment Run'],
+      datasets:[{label:'Avg Days',data:[1,2.5,1.5,0.5,2,3],backgroundColor:['#0070f3','#00c896','#f5a623','#e94560','#a855f7','#0070f3']}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}}}}
+  });
+
+  // 4. Vendor Bar
+  new Chart(document.getElementById('vendorBarChart'),{
+    type:'bar',
+    data:{
+      labels:['Tata Steel','L&T','Infosys BPO','Reliance','Mahindra','Wipro'],
+      datasets:[{label:'PO Value (₹L)',data:[45.2,82.7,120,65.4,38.9,95.1],backgroundColor:'rgba(0,112,243,0.7)'}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}}}}
+  });
+
+  // 5. Match Rate
+  new Chart(document.getElementById('matchRateChart'),{
+    type:'line',
+    data:{
+      labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug'],
+      datasets:[
+        {label:'3-Way Match Rate %',data:[89,91,90,93,94,92,95,94],borderColor:'#00c896',backgroundColor:'rgba(0,200,150,0.1)',fill:true,tension:.4},
+        {label:'Discrepancy Rate %',data:[11,9,10,7,6,8,5,6],borderColor:'#e94560',backgroundColor:'rgba(233,69,96,0.1)',fill:true,tension:.4},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#9ea7c7'}}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}}}}
+  });
+
+  // 6. Aging
+  new Chart(document.getElementById('agingChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Current (<30d)','31-60d','61-90d','>90d'],
+      datasets:[{data:[65,20,10,5],backgroundColor:['#00c896','#f5a623','#e94560','#6b7280']}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#9ea7c7'}}}}
+  });
+
+  // 7. Funnel
+  new Chart(document.getElementById('funnelChart'),{
+    type:'bar',
+    data:{
+      labels:['PR','PO','GR','Invoice','Payment'],
+      datasets:[{label:'Volume',data:[1284,1142,1098,1047,982],backgroundColor:['#0070f3','#00c896','#f5a623','#e94560','#a855f7']}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}}}}
+  });
+
+  // 8. Forecast
+  new Chart(document.getElementById('forecastChart'),{
+    type:'line',
+    data:{
+      labels:['Aug','Sep','Oct','Nov'],
+      datasets:[
+        {label:'Actual',data:[42,null,null,null],borderColor:'#0070f3',tension:.4},
+        {label:'Forecast',data:[42,46,49,52],borderColor:'#a855f7',borderDash:[5,5],tension:.4},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#9ea7c7'}}},scales:{x:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'}},y:{ticks:{color:'#9ea7c7'},grid:{color:'#1e2d4a'},title:{display:true,text:'₹ Crores',color:'#9ea7c7'}}}}
+  });
+
+  // 9. Match Pie
+  new Chart(document.getElementById('matchPieChart'),{
+    type:'pie',
+    data:{
+      labels:['3-Way Match Passed','Price Variance','Qty Variance','Duplicate Invoice','GR Pending'],
+      datasets:[{data:[94,3,1.5,0.5,1],backgroundColor:['#00c896','#f5a623','#e94560','#a855f7','#6b7280']}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#9ea7c7'}}}}
+  });
+}
+renderAllCharts();
+</script>
+</body>
+</html>
